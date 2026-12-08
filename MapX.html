@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapX - Dhaka Route Finder</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+  header { padding: 14px 20px; background: #111c33; border-bottom: 1px solid #243352; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  h1 { margin: 0; font-size: 20px; }
+  h1 span { color: #38bdf8; }
+  .clock { font-size: 15px; }
+  .badge { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; margin-left: 6px; }
+  .Morning { background: #facc15; color: #422006; }
+  .Evening { background: #fb923c; color: #431407; }
+  .Night { background: #6366f1; color: #fff; }
+  main { display: grid; grid-template-columns: 330px 1fr; gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: #111c33; border: 1px solid #243352; border-radius: 12px; padding: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
+  label { display: block; font-size: 13px; margin: 10px 0 4px; color: #94a3b8; }
+  select, input[type=range] { width: 100%; }
+  select { padding: 8px; border-radius: 8px; border: 1px solid #334155; background: #0b1224; color: #e2e8f0; font-size: 14px; }
+  button { padding: 9px 12px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600; font-size: 14px; }
+  .primary { background: #38bdf8; color: #082f49; width: 100%; margin-top: 12px; }
+  .ghost { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row button { flex: 1; }
+  .active { outline: 2px solid #38bdf8; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+  #result { margin-top: 14px; font-size: 14px; line-height: 1.5; }
+  .leg { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 6px; background: #0b1224; margin: 4px 0; font-size: 13px; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; color: #0b1224; font-weight: 700; }
+  .j1 { background: #4ade80; } .j2 { background: #facc15; } .j3 { background: #fb923c; } .j4 { background: #f87171; } .metro { background: #c084fc; }
+  .note { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #422006; color: #fed7aa; font-size: 13px; }
+  .stat { display: flex; gap: 10px; margin: 8px 0; }
+  .stat div { flex: 1; background: #0b1224; border-radius: 8px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 20px; color: #38bdf8; }
+  #map { width: 100%; height: auto; background: #0b1224; border-radius: 12px; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12px; color: #94a3b8; }
+  .legend i { display: inline-block; width: 22px; height: 4px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  .node { cursor: pointer; }
+  .node circle { fill: #1e293b; stroke: #94a3b8; stroke-width: 2; }
+  .node text { fill: #e2e8f0; font-size: 12px; pointer-events: none; }
+  .node.on circle { fill: #38bdf8; stroke: #fff; }
+  .node.start circle { fill: #4ade80; stroke: #fff; }
+  .node.end circle { fill: #f87171; stroke: #fff; }
+
+  .ico { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #0b1224; flex: none; }
+  .ico svg { width: 18px; height: 18px; }
+  .ico.metro { background: #c084fc; } .ico.j1 { background: #4ade80; } .ico.j2 { background: #facc15; }
+  .ico.j3 { background: #fb923c; } .ico.j4 { background: #f87171; } .ico.pin { background: #38bdf8; }
+  .ico.pinend { background: #f87171; }
+  .overview { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
+  .seg { display: flex; align-items: center; gap: 6px; background: #0b1224; border: 1px solid #243352; border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 12px; }
+  .seg .ico { width: 24px; height: 24px; } .seg .ico svg { width: 14px; height: 14px; }
+  .arrow { color: #64748b; }
+  .flow { margin-top: 14px; }
+  .fstep { position: relative; padding-left: 46px; margin-top: 12px; min-height: 32px; }
+  .fstep .ico { position: absolute; left: 0; top: 0; }
+  .fstep:not(.first)::before { content: ""; position: absolute; left: 14px; top: -12px; width: 4px; height: 28px; border-radius: 2px; background: var(--c, #38bdf8); }
+  .fstep.s-metro { --c: #c084fc; } .fstep.s-j1 { --c: #4ade80; } .fstep.s-j2 { --c: #facc15; } .fstep.s-j3 { --c: #fb923c; } .fstep.s-j4 { --c: #f87171; } .fstep.last { --c: #38bdf8; }
+  .fbody b { font-size: 14px; }
+  .fbody small { display: block; color: #94a3b8; font-size: 12px; margin-top: 2px; }
+  .how { font-size: 13px; color: #cbd5e1; line-height: 1.5; margin: 0 0 6px; padding-left: 18px; }
+  .how li { margin-bottom: 3px; }
+  .legend svg { width: 16px; height: 16px; vertical-align: middle; margin-right: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Map<span>X</span> - Dhaka Route Finder</h1>
+  <div class="clock">Dhaka time: <b id="clk">--:--</b> <span id="slot" class="badge">-</span> <span id="mode" style="color:#94a3b8"></span></div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>How to use</h2>
+    <ol class="how">
+      <li>Pick a start and a destination from the lists, or click two points on the map (first click = start, second click = destination).</li>
+      <li>Choose <b>Real time</b> to use the current Dhaka time, or <b>Manual</b> to test Morning, Evening or Night.</li>
+      <li>Press <b>Find fastest route</b>. The flow below shows each step with an icon: the train icon is Metro, the car icon is by road.</li>
+      <li>Change the time and compare. When traffic is heavy, the route changes.</li>
+    </ol>
+    <h2 style="margin-top:14px">Plan trip</h2>
+    <label for="from">From (or click a node on the map)</label>
+    <select id="from"></select>
+    <label for="to">To</label>
+    <select id="to"></select>
+
+    <h2 style="margin-top:18px">Time</h2>
+    <div class="row">
+      <button id="bReal" class="ghost active">Real time</button>
+      <button id="bManual" class="ghost">Manual</button>
+    </div>
+    <div id="manualBox" style="display:none">
+      <label for="hr">Hour: <b id="hrTxt">09:00</b></label>
+      <input type="range" id="hr" min="0" max="23" step="1" value="9">
+      <div class="row">
+        <button class="ghost" data-h="9">Morning 09:00</button>
+        <button class="ghost" data-h="18">Evening 18:00</button>
+        <button class="ghost" data-h="23">Night 23:00</button>
+      </div>
+    </div>
+
+    <div class="check"><input type="checkbox" id="useMetro" checked><label for="useMetro" style="margin:0">Allow Metro Rail</label></div>
+
+    <button class="primary" id="go">Find fastest route</button>
+    <div id="result"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Map (edge color = traffic now)</h2>
+    <svg id="map" viewBox="0 0 880 580"></svg>
+    <div class="legend">
+      <span><i style="background:#4ade80"></i>Free</span>
+      <span><i style="background:#facc15"></i>Moderate</span>
+      <span><i style="background:#fb923c"></i>Heavy</span>
+      <span><i style="background:#f87171"></i>Standstill</span>
+      <span style="color:#c084fc">ICON_METRO_PLACE</span><span>Metro (07:00 to 21:00)</span>
+      <span style="color:#38bdf8">ICON_CAR_PLACE</span><span>By road</span>
+      <span><i style="background:#38bdf8;height:6px"></i>Your route</span>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- DATA (same as the C++ code) ----------
+const names = ["Mirpur 10","Mirpur 1","Agargaon","Farmgate","Karwan Bazar","Shahbagh","Uttara","Mohakhali",
+               "Paltan","Motijheel","Gulshan 1","Banani","Dhanmondi","Bijoy Sarani","Kamalapur","Rampura"];
+const pos = [[150,170],[70,260],[270,260],[400,350],[500,370],[500,450],[500,40],[480,230],
+             [570,510],[680,520],[700,220],[600,170],[260,440],[380,290],[800,500],[760,350]];
+const N = names.length;
+const slotName = ["Morning","Evening","Night"];
+const jamName = ["","Free","Moderate","Heavy","Standstill"];
+const minPerKm = [0,2,3,5,8];
+const METRO_MIN_PER_KM = 2, METRO_START = 7, METRO_END = 21;
+
+// [a, b, km, morningJam, eveningJam, nightJam]
+const roads = [
+  [0,1,3,2,3,1],[0,2,4,3,3,1],[0,6,8,3,4,1],[1,2,5,2,3,1],[2,3,3,3,4,2],[2,7,4,2,3,1],
+  [3,4,2,3,4,2],[3,5,3,3,4,2],[4,5,2,3,4,2],[6,7,5,2,3,1],[7,3,4,3,4,2],
+  [2,13,2,2,3,1],[13,3,2,3,3,1],[13,7,3,2,3,1],[7,10,4,2,3,1],[10,11,2,2,3,1],[11,7,3,2,3,1],
+  [10,15,5,2,4,1],[15,5,5,3,4,1],[15,9,6,3,4,1],[5,8,2,3,4,2],[8,9,2,4,4,2],[4,8,3,3,4,2],
+  [9,14,3,2,3,1],[14,5,4,3,4,1],[12,3,3,3,4,1],[12,5,4,3,4,2],[12,1,7,3,4,1],[4,7,3,3,4,1]
+];
+const metros = [[6,0,8],[0,2,4],[2,13,2],[13,3,2],[3,4,2],[4,5,2],[5,8,2],[8,9,2]];
+
+const R = [], JM = [], MT = [];
+for (let i = 0; i < N; i++) { R.push(Array(N).fill(0)); MT.push(Array(N).fill(0)); }
+for (let s = 0; s < 3; s++) { JM.push(Array.from({length:N}, () => Array(N).fill(1))); }
+roads.forEach(([a,b,km,m,e,n]) => {
+  R[a][b] = R[b][a] = km;
+  [m,e,n].forEach((j,s) => { JM[s][a][b] = JM[s][b][a] = j; });
+});
+metros.forEach(([a,b,km]) => { MT[a][b] = MT[b][a] = km; });
+
+
+// ---------- ICONS ----------
+const SVG_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+const ICON_METRO = SVG_OPEN + '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14"/><path d="M9 14h.01M15 14h.01"/><path d="M8 21l2-4M16 21l-2-4"/></svg>';
+const ICON_CAR = SVG_OPEN + '<path d="M5 13l1.6-4.6A2 2 0 0 1 8.5 7h7a2 2 0 0 1 1.9 1.4L19 13"/><rect x="3" y="13" width="18" height="5" rx="2"/><path d="M7 18v2M17 18v2"/><path d="M7 15.5h.01M17 15.5h.01"/></svg>';
+const ICON_PIN = SVG_OPEN + '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+document.querySelectorAll(".legend span").forEach(el => {
+  if (el.textContent === "ICON_METRO_PLACE") el.innerHTML = ICON_METRO;
+  if (el.textContent === "ICON_CAR_PLACE") el.innerHTML = ICON_CAR;
+});
+
+// ---------- TIME ----------
+let manual = false, manualHour = 9;
+function dhakaNow() {
+  const t = new Date(Date.now() + 6 * 3600 * 1000);   // UTC+6, PC timezone jai hok
+  return { h: t.getUTCHours(), m: t.getUTCMinutes() };
+}
+function curTime() { return manual ? { h: manualHour, m: 0 } : dhakaNow(); }
+const slotOf = h => (h >= 5 && h < 12) ? 0 : (h >= 12 && h < 21) ? 1 : 2;
+const metroRunning = h => h >= METRO_START && h < METRO_END;
+const pad = n => String(n).padStart(2, "0");
+
+// ---------- DIJKSTRA (cost = minutes) ----------
+function dijk(src, hour, useTraffic, allowMetro) {
+  const slot = slotOf(hour);
+  const d = Array(N).fill(Infinity), dk = Array(N).fill(0), p = Array(N).fill(-1), pm = Array(N).fill(0), done = Array(N).fill(false);
+  d[src] = 0;
+  for (let step = 0; step < N; step++) {
+    let u = -1;
+    for (let i = 0; i < N; i++) if (!done[i] && (u === -1 || d[i] < d[u])) u = i;
+    if (u === -1 || d[u] === Infinity) break;
+    done[u] = true;
+    for (let v = 0; v < N; v++) {
+      let best = Infinity, km = 0, mode = 0;
+      if (R[u][v] > 0) {
+        const jam = useTraffic ? JM[slot][u][v] : 1;
+        best = R[u][v] * minPerKm[jam]; km = R[u][v]; mode = 0;
+      }
+      if (allowMetro && MT[u][v] > 0 && metroRunning(hour)) {
+        const mc = MT[u][v] * METRO_MIN_PER_KM;
+        if (mc < best) { best = mc; km = MT[u][v]; mode = 1; }
+      }
+      if (best !== Infinity && d[u] + best < d[v]) { d[v] = d[u] + best; dk[v] = dk[u] + km; p[v] = u; pm[v] = mode; }
+    }
+  }
+  return { d, dk, p, pm };
+}
+function pathOf(res, fin) {
+  const out = [];
+  for (let x = fin; x !== -1; x = res.p[x]) out.unshift(x);
+  return out;
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const svg = $("map");
+let startI = 0, endI = 9, lastPath = [], lastPm = [];
+
+names.forEach((n, i) => {
+  $("from").add(new Option(n, i));
+  $("to").add(new Option(n, i));
+});
+$("from").value = startI; $("to").value = endI;
+
+function jamColor(j) { return ["", "#4ade80", "#facc15", "#fb923c", "#f87171"][j]; }
+
+function drawMap() {
+  const { h } = curTime();
+  const slot = slotOf(h);
+  let s = "";
+  // roads
+  roads.forEach(([a,b,km]) => {
+    const j = JM[slot][a][b];
+    s += `<line x1="${pos[a][0]}" y1="${pos[a][1]}" x2="${pos[b][0]}" y2="${pos[b][1]}" stroke="${jamColor(j)}" stroke-width="3" stroke-linecap="round" opacity="0.85"/>`;
+  });
+  // metro (offset a little so it does not hide the road)
+  if (metroRunning(h) && $("useMetro").checked) {
+    metros.forEach(([a,b]) => {
+      s += `<line x1="${pos[a][0]+3}" y1="${pos[a][1]+3}" x2="${pos[b][0]+3}" y2="${pos[b][1]+3}" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+    });
+  }
+  // route highlight
+  for (let i = 1; i < lastPath.length; i++) {
+    const a = lastPath[i-1], b = lastPath[i];
+    const ox = lastPm[i] ? 3 : 0;
+    s += `<line x1="${pos[a][0]+ox}" y1="${pos[a][1]+ox}" x2="${pos[b][0]+ox}" y2="${pos[b][1]+ox}" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" opacity="0.9"/>`;
+  }
+  // icon badge in the middle of every route leg (train = metro, car = road)
+  for (let i = 1; i < lastPath.length; i++) {
+    const a = lastPath[i-1], b = lastPath[i];
+    const isMetro = lastPm[i] === 1, off = isMetro ? 3 : 0;
+    const mx = (pos[a][0] + pos[b][0]) / 2 + off - 12, my = (pos[a][1] + pos[b][1]) / 2 + off - 12;
+    const col = isMetro ? "#c084fc" : "#38bdf8";
+    s += `<g transform="translate(${mx},${my})"><circle cx="12" cy="12" r="13" fill="#0b1224" stroke="${col}" stroke-width="2"/>
+          <svg x="4" y="4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${(isMetro ? ICON_METRO : ICON_CAR).replace(/^<svg[^>]*>/, "").replace("</svg>", "")}</svg></g>`;
+  }
+  // nodes
+  names.forEach((n, i) => {
+    let cls = "node";
+    if (lastPath.includes(i)) cls += " on";
+    if (i === startI) cls += " start";
+    if (i === endI) cls += " end";
+    const left = pos[i][0] > 700;
+    s += `<g class="${cls}" data-i="${i}"><circle cx="${pos[i][0]}" cy="${pos[i][1]}" r="11"/>
+          <text x="${pos[i][0] + (left ? -16 : 16)}" y="${pos[i][1] + 4}" text-anchor="${left ? "end" : "start"}">${n}</text></g>`;
+  });
+  svg.innerHTML = s;
+  svg.querySelectorAll(".node").forEach(g => g.onclick = () => pick(+g.dataset.i));
+}
+
+let pickNext = "from";
+function pick(i) {
+  if (pickNext === "from") { startI = i; $("from").value = i; pickNext = "to"; }
+  else { endI = i; $("to").value = i; pickNext = "from"; compute(); return; }
+  drawMap();
+}
+
+function compute() {
+  startI = +$("from").value; endI = +$("to").value;
+  const { h, m } = curTime();
+  const slot = slotOf(h), allowMetro = $("useMetro").checked;
+  const res = $("result");
+
+  if (startI === endI) { lastPath = []; res.innerHTML = "<p>Start and destination are same.</p>"; drawMap(); return; }
+
+  const normal = dijk(startI, h, false, allowMetro);
+  const live = dijk(startI, h, true, allowMetro);
+  const path = pathOf(live, endI), nPath = pathOf(normal, endI);
+  lastPath = path;
+  lastPm = path.map(x => live.pm[x]);
+
+  if (live.d[endI] === Infinity) { res.innerHTML = "<p>No route found.</p>"; drawMap(); return; }
+
+  // build the step list
+  const steps = [];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i-1], b = path[i];
+    if (live.pm[b] === 1) {
+      steps.push({ metro: true, a, b, km: MT[a][b], mins: MT[a][b] * METRO_MIN_PER_KM, jam: 0 });
+    } else {
+      const j = JM[slot][a][b];
+      steps.push({ metro: false, a, b, km: R[a][b], mins: R[a][b] * minPerKm[j], jam: j });
+    }
+  }
+
+  // overview: group consecutive legs of the same type
+  const groups = [];
+  steps.forEach(st => {
+    const g = groups[groups.length - 1];
+    if (g && g.metro === st.metro) { g.km += st.km; g.mins += st.mins; g.to = st.b; }
+    else groups.push({ metro: st.metro, km: st.km, mins: st.mins, from: st.a, to: st.b });
+  });
+  let overview = `<div class="overview"><div class="seg"><div class="ico pin">${ICON_PIN}</div>${names[startI]}</div>`;
+  groups.forEach(g => {
+    overview += `<span class="arrow">&rarr;</span><div class="seg"><div class="ico ${g.metro ? "metro" : "j1"}" style="${g.metro ? "" : "background:#38bdf8"}">${g.metro ? ICON_METRO : ICON_CAR}</div>${g.metro ? "Metro" : "Road"} ${g.km} km, ${g.mins} min</div>`;
+  });
+  overview += `<span class="arrow">&rarr;</span><div class="seg"><div class="ico pinend">${ICON_PIN}</div>${names[endI]}</div></div>`;
+
+  // detailed flow, step by step
+  let t = 0;
+  let flow = `<div class="flow"><div class="fstep first"><div class="ico pin">${ICON_PIN}</div><div class="fbody"><b>Start: ${names[startI]}</b><small>Leave at ${pad(h)}:${pad(m)}</small></div></div>`;
+  steps.forEach((st, idx) => {
+    t += st.mins;
+    const cls = st.metro ? "metro" : "j" + st.jam;
+    const title = st.metro ? `Take the Metro to ${names[st.b]}` : `Drive by road to ${names[st.b]}`;
+    const tag = st.metro ? `<span class="tag metro">Metro</span>` : `<span class="tag j${st.jam}">${jamName[st.jam]} traffic</span>`;
+    const icon = st.metro ? ICON_METRO : ICON_CAR;
+    flow += `<div class="fstep s-${cls}"><div class="ico ${cls}">${icon}</div><div class="fbody"><b>${title}</b>${tag}<small>From ${names[st.a]} | ${st.km} km | ${st.mins} min | total so far: ${t} min</small></div></div>`;
+  });
+  flow += `<div class="fstep last"><div class="ico pinend">${ICON_PIN}</div><div class="fbody"><b>Arrive: ${names[endI]}</b><small>Total ${live.dk[endI]} km, about ${live.d[endI]} min</small></div></div></div>`;
+
+  // did traffic change the route?
+  const changed = path.join() !== nPath.join();
+  let note = "";
+  if (changed) {
+    let tOld = 0;
+    for (let i = 1; i < nPath.length; i++) {
+      const a = nPath[i-1], b = nPath[i];
+      let c = R[a][b] * minPerKm[JM[slot][a][b]];
+      if (allowMetro && MT[a][b] > 0 && metroRunning(h)) c = Math.min(c, MT[a][b] * METRO_MIN_PER_KM);
+      tOld += c;
+    }
+    note = `<div class="note"><b>Route changed because of traffic.</b><br>With no traffic the best path would be ${nPath.map(x => names[x]).join(" > ")} (${normal.d[endI]} min). Right now that path would take ${tOld} min, so MapX chose the faster path above (${live.d[endI]} min).</div>`;
+  }
+
+  res.innerHTML =
+    `<div class="stat"><div><b>${live.dk[endI]} km</b>distance</div><div><b>${live.d[endI]} min</b>estimated time</div></div>` +
+    `<div style="font-size:13px;color:#94a3b8">${slotName[slot]} at ${pad(h)}:${pad(m)}</div>` +
+    overview + flow + note;
+  drawMap();
+}
+
+function refreshClock() {
+  const { h, m } = curTime();
+  const s = slotName[slotOf(h)];
+  $("clk").textContent = pad(h) + ":" + pad(m);
+  $("slot").textContent = s; $("slot").className = "badge " + s;
+  $("mode").textContent = manual ? "(manual)" : "(real time)";
+}
+
+$("go").onclick = compute;
+$("from").onchange = $("to").onchange = compute;
+$("useMetro").onchange = compute;
+$("bReal").onclick = () => { manual = false; $("manualBox").style.display = "none"; $("bReal").classList.add("active"); $("bManual").classList.remove("active"); refreshClock(); compute(); };
+$("bManual").onclick = () => { manual = true; $("manualBox").style.display = "block"; $("bManual").classList.add("active"); $("bReal").classList.remove("active"); refreshClock(); compute(); };
+$("hr").oninput = e => { manualHour = +e.target.value; $("hrTxt").textContent = pad(manualHour) + ":00"; refreshClock(); compute(); };
+document.querySelectorAll("[data-h]").forEach(b => b.onclick = () => {
+  manualHour = +b.dataset.h; $("hr").value = manualHour; $("hrTxt").textContent = pad(manualHour) + ":00"; refreshClock(); compute();
+});
+
+// real time clock, slot change hole route auto update
+let lastSlot = slotOf(curTime().h);
+setInterval(() => {
+  refreshClock();
+  const s = slotOf(curTime().h);
+  if (s !== lastSlot) { lastSlot = s; compute(); }
+}, 1000);
+
+refreshClock();
+compute();
+</script>
+</body>
+</html>
